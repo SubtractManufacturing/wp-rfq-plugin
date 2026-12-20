@@ -62,6 +62,15 @@
     display: none;
   }
 
+  /*
+   * Themes such as Hello Elementor set `white-space: nowrap` on every button, so long
+   * button text (the "To continue" links) ran out of its box. Not in the `*` rule above:
+   * textareas need their own pre-wrap.
+   */
+  #rfq-form-root button {
+    white-space: inherit;
+  }
+
   #rfq-form-root h1,
   #rfq-form-root h2,
   #rfq-form-root h3,

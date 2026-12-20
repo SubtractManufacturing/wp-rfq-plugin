@@ -27,6 +27,8 @@ const HOSTILE_THEME_CSS = `
   .entry-content button, .entry-content .wp-element-button { font-size: 20px; padding: 18px 40px; background: #f0f;
          color: #fff; border-radius: 99px; border: 3px dashed #000; text-transform: uppercase;
          box-shadow: 4px 4px 0 #000; min-height: 60px; font-family: cursive; letter-spacing: 2px; }
+  /* Hello Elementor's reset.css: long button text (e.g. the "To continue" links) would overflow. */
+  [type="button"], [type="submit"], button { white-space: nowrap; }
   .entry-content a { color: red; text-decoration: underline; }
   .entry-content svg, .entry-content img { width: 60px; height: 60px; margin: 10px; }
   .entry-content input:focus, .entry-content select:focus, .entry-content button:focus { outline: 5px solid orange; }
@@ -82,7 +84,7 @@ const STYLE_PROPS = [
   "border-top-style", "border-top-color", "border-bottom-width", "border-left-width", "border-right-width",
   "border-top-left-radius", "background-color", "box-shadow", "color", "font-family", "font-size",
   "font-weight", "line-height", "letter-spacing", "word-spacing", "text-transform", "text-align",
-  "text-decoration-line", "list-style-type", "opacity", "cursor",
+  "text-decoration-line", "list-style-type", "opacity", "cursor", "white-space",
 ];
 
 /** Computed style of every element in the form, keyed by DOM position. */
