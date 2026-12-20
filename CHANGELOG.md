@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/SubtractManufacturing/wp-rfq-plugin/compare/0.5.1...0.6.0) (2026-12-20)
+
+
+### Features
+
+* accept freeform tolerances and explain what blocks each step ([#90](https://github.com/SubtractManufacturing/wp-rfq-plugin/issues/90)) ([7601912](https://github.com/SubtractManufacturing/wp-rfq-plugin/commit/7601912e0c5d72789399d7a12fa6a85a9221fac6))
+
 ## [0.5.1](https://github.com/SubtractManufacturing/wp-rfq-plugin/compare/0.5.0...0.5.1) (2026-11-25)
 
 
