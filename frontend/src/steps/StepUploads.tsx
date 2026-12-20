@@ -6,6 +6,7 @@ import {
   btnSecondaryClasses,
   btnSecondaryCompactClasses,
 } from "../components/buttonStyles";
+import { BlockerList } from "../components/BlockerList";
 import { ExportControlModal } from "../components/ExportControlModal";
 import { UploadDropzone } from "../components/UploadDropzone";
 import { Spinner } from "../components/Spinner";
@@ -14,6 +15,7 @@ import { useFilePicker } from "../hooks/useFilePicker";
 import { DRAWING_MAX_BYTES, PART_MAX_BYTES, resolveDrawingContentType } from "../lib/drawingContentType";
 import { uploadFile } from "../lib/uploadFile";
 import { createUploadQueue } from "../lib/uploadQueue";
+import { uploadBlockers } from "../lib/stepBlockers";
 import { randomUuid } from "../lib/uuid";
 import { useForm } from "../state/FormContext";
 import type { UploadUrlResponse } from "../types/api";
@@ -217,20 +219,12 @@ export function StepUploads({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
     }));
   };
 
-  const hasConfirmedPart = parts.some((part) => part.partFile?.status === "confirmed");
-  const hasInFlight = parts.some(
-    (part) =>
-      isInFlight(part.partFile) || part.drawings.some((drawing) => isInFlight(drawing)),
+  const blockers = uploadBlockers(parts);
+  const canContinue = blockers.length === 0;
+  const failedDrawings = parts.reduce(
+    (count, part) => count + part.drawings.filter((drawing) => drawing.status === "error").length,
+    0,
   );
-  const hasFailedPart = parts.some((part) => part.partFile?.status === "error");
-  const canContinue = hasConfirmedPart && !hasInFlight && !hasFailedPart;
-
-  let continueHint: string | null = null;
-  if (hasInFlight) {
-    continueHint = "Waiting for uploads to finish…";
-  } else if (hasFailedPart) {
-    continueHint = "Retry or remove failed part files to continue.";
-  }
 
   return (
     <section className="space-y-5">
@@ -280,12 +274,21 @@ export function StepUploads({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
         </p>
       ) : null}
       {notice ? <p className="text-sm text-amber-700">{notice}</p> : null}
+      {failedDrawings > 0 ? (
+        <p className="text-sm text-slate-600">
+          {failedDrawings === 1 ? "1 supporting file" : `${failedDrawings} supporting files`} didn't upload and won't be
+          sent. Retry or remove {failedDrawings === 1 ? "it" : "them"} if you need {failedDrawings === 1 ? "it" : "them"}{" "}
+          for the quote.
+        </p>
+      ) : null}
 
+      <BlockerList blockers={blockers} id="upload-blockers" />
       <div className="flex flex-wrap items-center gap-3">
         <button className={btnSecondaryClasses} onClick={() => setStep("contact")} type="button">
           Back
         </button>
         <button
+          aria-describedby={blockers.length > 0 ? "upload-blockers" : undefined}
           className={btnPrimaryBlockClasses}
           disabled={!canContinue}
           onClick={() => setStep("partMeta")}
@@ -293,7 +296,6 @@ export function StepUploads({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
         >
           Continue to part details
         </button>
-        {continueHint ? <p className="text-sm text-slate-600">{continueHint}</p> : null}
       </div>
     </section>
   );
@@ -441,10 +443,6 @@ function FileStatus({ file, onRetry }: { file: UploadedFile; onRetry: () => void
   }
 
   return <p className="mt-0.5 text-xs text-slate-500">Waiting to upload…{size ? ` · ${size}` : ""}</p>;
-}
-
-function isInFlight(file: UploadedFile | null): boolean {
-  return file?.status === "pending" || file?.status === "uploading";
 }
 
 /** Size/type rejections can't be fixed by retrying - the customer must remove the file. */

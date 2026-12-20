@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { BlockerList } from "../components/BlockerList";
 import { btnPrimaryClasses, btnSecondaryClasses } from "../components/buttonStyles";
 import { ChevronIcon } from "../components/ChevronIcon";
 import { FieldError } from "../components/FieldError";
 import { Select } from "../components/Select";
 import { leadTimeOptions } from "../lib/leadTime";
 import { isValidPostalCode } from "../lib/postalCode";
+import { fieldIds, globalBlockers, todayUtc } from "../lib/stepBlockers";
 import { useForm } from "../state/FormContext";
 import type { LeadTimePreference } from "../types/manifest";
 
@@ -14,10 +16,10 @@ export function StepGlobal() {
   const moreOpen = moreDetailsOpen ?? Boolean(global.reference_number);
   const postalValid = isValidPostalCode(global.shipping_destination.postal_code);
   const needsTargetDate = global.lead_time_preference === "target_date";
-  const canContinue =
-    global.lead_time_preference !== "" &&
-    postalValid &&
-    (!needsTargetDate || global.required_delivery_date !== "");
+  const today = todayUtc();
+  const blockers = globalBlockers(global, today);
+  const canContinue = blockers.length === 0;
+  const targetDateInPast = needsTargetDate && global.required_delivery_date !== "" && global.required_delivery_date < today;
 
   return (
     <section className="space-y-5">
@@ -28,7 +30,9 @@ export function StepGlobal() {
       <label className="block text-sm font-medium text-slate-800">
         Shipping ZIP or postal code
         <input
+          autoComplete="postal-code"
           className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+          id={fieldIds.postalCode}
           onChange={(event) => setGlobal({ ...global, shipping_destination: { postal_code: event.target.value } })}
           value={global.shipping_destination.postal_code}
         />
@@ -37,6 +41,7 @@ export function StepGlobal() {
       <label className="block text-sm font-medium text-slate-800">
         Lead time preference
         <Select
+          id={fieldIds.leadTime}
           onChange={(event) => {
             const lead_time_preference = event.target.value as LeadTimePreference | "";
             setGlobal({
@@ -59,13 +64,15 @@ export function StepGlobal() {
           Target date
           <input
             className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
-            min={new Date().toISOString().slice(0, 10)}
+            id={fieldIds.targetDate}
+            min={today}
             onChange={(event) => setGlobal({ ...global, required_delivery_date: event.target.value })}
             type="date"
             value={global.required_delivery_date}
           />
         </label>
       ) : null}
+      <FieldError message={targetDateInPast ? "Choose a target date of today or later." : null} />
       <label className="flex gap-2 text-sm text-slate-800">
         <input
           checked={global.nda_required}
@@ -114,11 +121,13 @@ export function StepGlobal() {
           </div>
         ) : null}
       </div>
+      <BlockerList blockers={blockers} id="global-blockers" />
       <div className="flex flex-wrap gap-3">
         <button className={btnSecondaryClasses} onClick={() => setStep("partMeta")} type="button">
           Back
         </button>
         <button
+          aria-describedby={blockers.length > 0 ? "global-blockers" : undefined}
           className={btnPrimaryClasses}
           disabled={!canContinue}
           onClick={() => setStep("review")}

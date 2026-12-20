@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { apiFetch } from "../api/client";
+import { BlockerList } from "../components/BlockerList";
 import { PhoneField } from "../components/PhoneField";
 import { btnDangerOutlineClasses, btnPrimaryClasses } from "../components/buttonStyles";
 import { FieldError } from "../components/FieldError";
+import { apiFieldMessages } from "../lib/apiErrors";
 import { getPhoneValidationError, normalizePhone } from "../lib/phone";
 import { ensureSession } from "../lib/session";
+import { contactBlockers, fieldIds } from "../lib/stepBlockers";
 import { useForm } from "../state/FormContext";
 
 export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) {
@@ -72,15 +75,23 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
         setStep("uploads");
       }
     } catch (error) {
-      setContactError(error instanceof Error ? error.message : "Could not save contact information.");
+      // Prefer the server's per-field reasons ("Email: A valid email address is required.") over its generic summary.
+      const fieldMessages = apiFieldMessages(error);
+      setContactError(
+        fieldMessages.length > 0
+          ? fieldMessages.join(" ")
+          : error instanceof Error
+            ? error.message
+            : "Could not save contact information.",
+      );
     } finally {
       setContactSaving(false);
       setStartingSession(false);
     }
   };
 
-  const requiredMissing =
-    contact.first_name.trim() === "" || contact.last_name.trim() === "" || contact.email.trim() === "";
+  const blockers = contactBlockers(contact);
+  const requiredMissing = blockers.length > 0;
 
   const continueLabel = contactSaving
     ? startingSession
@@ -99,6 +110,7 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
           First name
           <input
             className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            id={fieldIds.firstName}
             onChange={(event) => update("first_name", event.target.value)}
             required
             value={contact.first_name}
@@ -108,6 +120,7 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
           Last name
           <input
             className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            id={fieldIds.lastName}
             onChange={(event) => update("last_name", event.target.value)}
             required
             value={contact.last_name}
@@ -117,6 +130,7 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
           Email
           <input
             className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            id={fieldIds.email}
             onChange={(event) => update("email", event.target.value)}
             required
             type="email"
@@ -134,6 +148,7 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
         <label className="block text-sm font-medium text-slate-800 sm:col-span-2">
           Phone
           <PhoneField
+            inputId={fieldIds.phone}
             onChange={({ phone, phoneCountry }) => {
               setContact({
                 ...contact,
@@ -148,7 +163,8 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
           />
         </label>
       </div>
-      <FieldError message={requiredMissing ? "First name, last name, and email are required." : contactError} />
+      <BlockerList blockers={blockers} id="contact-blockers" />
+      <FieldError message={contactError} />
       {contactError ? (
         <button
           className={btnDangerOutlineClasses}
@@ -162,6 +178,7 @@ export function StepContact({ fetchImpl = fetch }: { fetchImpl?: typeof fetch })
         </button>
       ) : null}
       <button
+        aria-describedby={requiredMissing ? "contact-blockers" : undefined}
         className={btnPrimaryClasses}
         disabled={requiredMissing || contactSaving}
         onMouseDown={(event) => event.preventDefault()}

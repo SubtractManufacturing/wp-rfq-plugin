@@ -89,4 +89,34 @@ describe("StepGlobal navigation", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByTestId("step")).toHaveTextContent("partMeta");
   });
+
+  it("lists what is missing and flags a target date in the past", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormProvider config={config}>
+        <StepGlobal />
+      </FormProvider>,
+    );
+
+    const continueButton = screen.getByRole("button", { name: "Continue to review" });
+    expect(continueButton).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enter the shipping ZIP or postal code." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose a lead time preference." })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Choose a lead time preference." }));
+    expect(screen.getByLabelText(/lead time preference/i)).toHaveFocus();
+
+    await user.type(screen.getByLabelText(/shipping zip/i), "60601");
+    await user.selectOptions(screen.getByLabelText(/lead time preference/i), "target_date");
+    expect(screen.getByRole("button", { name: "Choose a target date." })).toBeInTheDocument();
+
+    const date = screen.getByLabelText(/target date/i);
+    await user.type(date, "2020-01-01");
+    expect(screen.getAllByText("Choose a target date of today or later.").length).toBeGreaterThan(0);
+    expect(continueButton).toBeDisabled();
+
+    await user.clear(date);
+    await user.type(date, "2999-01-01");
+    expect(continueButton).toBeEnabled();
+  });
 });

@@ -1,14 +1,17 @@
 import { useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "../api/client";
+import { BlockerList, focusField } from "../components/BlockerList";
 import { btnPrimaryClasses, btnSecondaryClasses, btnTextLinkClasses } from "../components/buttonStyles";
 import { FieldError } from "../components/FieldError";
 import { Spinner } from "../components/Spinner";
+import { apiFieldMessages } from "../lib/apiErrors";
 import { buildManifest } from "../lib/manifest";
+import { allBlockers, type Blocker } from "../lib/stepBlockers";
 import { formatPhoneSummary } from "../lib/phone";
 import { useForm } from "../state/FormContext";
 import type { SubmitResponse } from "../types/api";
 import { leadTimeLabels } from "../lib/leadTime";
-import { customToleranceDisplay, toleranceLabel } from "../lib/tolerances";
+import { parsePartTolerance, toleranceDisplay, toleranceLabel } from "../lib/tolerances";
 import type { StepId } from "../types/manifest";
 
 export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) {
@@ -26,11 +29,14 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
   } = useForm();
 
   const [submitting, setSubmitting] = useState(false);
+  const [submitFieldErrors, setSubmitFieldErrors] = useState<string[]>([]);
+  // Steps can be reached out of order from the progress bar, so check everything before submitting.
+  const blockers = allBlockers(contact, parts, global, config.materials);
   // Ref guard: state updates are async, so rapid double-clicks could otherwise slip through.
   const submittingRef = useRef(false);
 
   const submit = async () => {
-    if (submittingRef.current) {
+    if (submittingRef.current || blockers.length > 0) {
       return;
     }
 
@@ -50,8 +56,10 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
         body: manifest,
       });
       setSubmitError(null);
+      setSubmitFieldErrors([]);
       setReceiptNumber(response.receipt_number);
     } catch (error) {
+      setSubmitFieldErrors(apiFieldMessages(error));
       setSubmitError(error instanceof Error ? error.message : "Submission failed. Please retry.");
     } finally {
       submittingRef.current = false;
@@ -60,6 +68,11 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
   };
 
   const edit = (step: StepId) => () => setStep(step);
+  const fixBlocker = (blocker: Blocker) => {
+    setStep(blocker.step);
+    // Wait for the step to render before focusing its field.
+    requestAnimationFrame(() => focusField(blocker.targetId));
+  };
 
   return (
     <section className="space-y-5">
@@ -94,11 +107,9 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
             ) : null}
             <p>
               Global tolerance: {toleranceLabel(part.tolerance, part.material, config.materials)}
-              {part.tolerance === "custom" && customToleranceDisplay(part.tolerance_value, part.tolerance_unit)
-                ? ` (${customToleranceDisplay(part.tolerance_value, part.tolerance_unit)})`
-                : part.tolerance === "custom" && part.tolerance_detail
-                  ? ` (${part.tolerance_detail})`
-                  : ""}
+              {part.tolerance === "custom" && toleranceDisplay(parsePartTolerance(part))
+                ? ` (${toleranceDisplay(parsePartTolerance(part))})`
+                : ""}
             </p>
             <p>Quantity: {part.quantity}</p>
             {part.threads_features ? <p>Threads/features: {part.threads_features}</p> : null}
@@ -119,7 +130,21 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
         {global.notes ? <p>Notes: {global.notes}</p> : null}
       </ReviewSection>
 
+      <BlockerList
+        actionLabel="Fix"
+        blockers={blockers}
+        id="review-blockers"
+        onSelect={fixBlocker}
+        title="Before you can submit:"
+      />
       <FieldError message={submitError} />
+      {submitError && submitFieldErrors.length > 0 ? (
+        <ul className="list-disc space-y-0.5 pl-5 text-sm text-red-700">
+          {submitFieldErrors.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
       {submitError ? (
         <p className="text-sm text-slate-600">Submission failed, but your work is saved. Retry submission without re-uploading files.</p>
       ) : null}
@@ -135,8 +160,10 @@ export function StepReview({ fetchImpl = fetch }: { fetchImpl?: typeof fetch }) 
         {/* aria-disabled (not disabled) keeps the button dark while busy, so it reads as "working", not "unavailable". */}
         <button
           aria-busy={submitting}
+          aria-describedby={blockers.length > 0 ? "review-blockers" : undefined}
           aria-disabled={submitting}
           className={`${btnPrimaryClasses} inline-flex items-center gap-2${submitting ? " cursor-wait" : ""}`}
+          disabled={blockers.length > 0 && !submitting}
           onClick={() => void submit()}
           type="button"
         >
