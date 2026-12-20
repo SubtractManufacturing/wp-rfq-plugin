@@ -73,13 +73,18 @@ export function StepGlobal() {
         </label>
       ) : null}
       <FieldError message={targetDateInPast ? "Choose a target date of today or later." : null} />
-      <label className="flex gap-2 text-sm text-slate-800">
+      <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-800">
+        {/* shrink-0 keeps the long label from squeezing the box to a dot on phones. */}
         <input
           checked={global.nda_required}
+          className="mt-0.5 h-4 w-4 shrink-0"
           onChange={(event) => setGlobal({ ...global, nda_required: event.target.checked })}
           type="checkbox"
         />
-        Treat as NDA - These parts will be completely excluded from posting on social media or being used in any marketing materials.
+        <span>
+          Treat as NDA - These parts will be completely excluded from posting on social media or being used in any marketing
+          materials.
+        </span>
       </label>
       {global.nda_required ? (
         <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
