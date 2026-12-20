@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/SubtractManufacturing/wp-rfq-plugin/compare/0.6.0...0.6.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* let form button text wrap under themes that force nowrap ([#92](https://github.com/SubtractManufacturing/wp-rfq-plugin/issues/92)) ([9f79587](https://github.com/SubtractManufacturing/wp-rfq-plugin/commit/9f79587ec5ea7bd799a7851999b332919f265237))
+
 ## [0.6.0](https://github.com/SubtractManufacturing/wp-rfq-plugin/compare/0.5.1...0.6.0) (2026-12-20)
 
 
