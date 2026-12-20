@@ -225,6 +225,8 @@ describe("StepPartMeta", () => {
     const valueInput = screen.getByLabelText(/global tolerance/i, { selector: "input" });
     expect(continueButton).toBeDisabled();
 
+    expect(screen.getByText(/part 1 \(a\.step\): enter a global tolerance\./i)).toBeInTheDocument();
+
     await user.type(valueInput, "0.1");
     await user.selectOptions(screen.getByLabelText("Tolerance unit"), "mm");
     expect(continueButton).toBeEnabled();
@@ -280,5 +282,84 @@ describe("StepPartMeta", () => {
     expect(screen.getByRole("button", { name: "Continue to RFQ details" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByTestId("step")).toHaveTextContent("uploads");
+  });
+
+  it("accepts a freeform tolerance and drops the ± once the customer types something other than an amount", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormProvider config={config}>
+        <Seed rows={[part("1", "a.step")]} />
+        <StepPartMeta />
+      </FormProvider>,
+    );
+
+    const continueButton = screen.getByRole("button", { name: "Continue to RFQ details" });
+    await user.click(screen.getByRole("button", { name: "Other" }));
+    await user.type(screen.getByLabelText("Specify material"), "Customer-supplied brass");
+    const input = screen.getByLabelText(/global tolerance/i, { selector: "input" });
+
+    expect(screen.getByTestId("rfq-tolerance-1-plus-minus")).toBeInTheDocument();
+    await user.type(input, "0.1 mm");
+    // A unit is still an amount: keep the ±, lock the dropdown to the typed unit.
+    expect(screen.getByTestId("rfq-tolerance-1-plus-minus")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tolerance unit")).toBeDisabled();
+    expect(screen.getByLabelText("Tolerance unit")).toHaveValue("mm");
+    expect(screen.getByText("Equal plus and minus: ±0.1 mm")).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, "+0.001/-0.010");
+    expect(input).toHaveValue("+0.001/-0.010");
+    expect(screen.queryByTestId("rfq-tolerance-1-plus-minus")).not.toBeInTheDocument();
+    expect(screen.getByText('Different plus and minus: +0.001" / -0.010"')).toBeInTheDocument();
+    expect(continueButton).toBeEnabled();
+
+    await user.clear(input);
+    await user.type(input, "per drawing");
+    expect(screen.queryByLabelText("Tolerance unit")).not.toBeInTheDocument();
+    expect(screen.getByText("We'll send this to our quoting team exactly as typed.")).toBeInTheDocument();
+    expect(continueButton).toBeEnabled();
+
+    await user.clear(input);
+    await user.type(input, "+1,000 -10,000");
+    expect(screen.getByText(/commas are sent exactly as typed/i)).toBeInTheDocument();
+    expect(continueButton).toBeEnabled();
+  });
+
+  it("uses the same freeform field for Custom on catalog materials", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormProvider config={config}>
+        <Seed rows={[{ ...part("1", "a.step"), material: "6061-T6 Aluminum" }]} />
+        <StepPartMeta />
+      </FormProvider>,
+    );
+
+    await user.selectOptions(screen.getByLabelText(/global tolerance/i, { selector: "select" }), "custom");
+    expect(screen.getByRole("button", { name: "Continue to RFQ details" })).toBeDisabled();
+    expect(screen.getByText(/part 1 \(a\.step\): enter a global tolerance\./i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Custom tolerance"), "+.002/-0");
+    expect(screen.getByRole("button", { name: "Continue to RFQ details" })).toBeEnabled();
+    expect(screen.queryByText(/to continue/i)).not.toBeInTheDocument();
+  });
+
+  it("says why Continue is unavailable and jumps to the field that needs attention", async () => {
+    const user = userEvent.setup();
+    render(
+      <FormProvider config={config}>
+        <Seed rows={[part("1", "a.step"), { ...part("2", "b.step"), material: "6061-T6 Aluminum", quantity: 1.5 }]} />
+        <StepPartMeta />
+      </FormProvider>,
+    );
+
+    const continueButton = screen.getByRole("button", { name: "Continue to RFQ details" });
+    expect(continueButton).toBeDisabled();
+    expect(continueButton).toHaveAttribute("aria-describedby", "part-meta-blockers");
+    expect(screen.getByText("To continue:")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Part 1 (a.step): choose a material." })).toBeInTheDocument();
+    expect(screen.getByText("Enter a whole number of parts, 1 or more.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /part 2 \(b\.step\): enter a whole-number quantity/i }));
+    expect(document.getElementById("rfq-quantity-2")).toHaveFocus();
   });
 });

@@ -8,9 +8,11 @@ export function PhoneField({
   phone,
   phoneCountry,
   onChange,
+  inputId,
 }: {
   phone: string;
   phoneCountry: CountryCode;
+  inputId?: string;
   onChange: (next: { phone: string; phoneCountry: CountryCode }) => void;
 }) {
   return (
@@ -35,6 +37,7 @@ export function PhoneField({
       </Select>
       <input
         aria-label="Phone"
+        id={inputId}
         className="w-full rounded-md border border-slate-300 px-3 py-2"
         onChange={(event) => {
           onChange({

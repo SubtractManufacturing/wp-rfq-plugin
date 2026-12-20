@@ -1,13 +1,16 @@
 import { useState } from "react";
+import { BlockerList } from "../components/BlockerList";
 import { btnPrimaryClasses, btnSecondaryClasses } from "../components/buttonStyles";
 import { ChevronIcon } from "../components/ChevronIcon";
+import { FieldError } from "../components/FieldError";
 import { InfoTooltip } from "../components/InfoTooltip";
 import { MaterialPicker } from "../components/MaterialPicker";
 import { Select } from "../components/Select";
-import { findMaterialByLabel, isOtherFinish } from "../lib/materials";
+import { ToleranceField } from "../components/ToleranceField";
+import { findMaterialByLabel } from "../lib/materials";
+import { fieldIds, partMetaBlockers } from "../lib/stepBlockers";
 import {
   normalizeTolerance,
-  parseToleranceValue,
   toleranceCategoryForMaterial,
   toleranceTierLabel,
 } from "../lib/tolerances";
@@ -92,16 +95,8 @@ export function StepPartMeta() {
     updatePart(part.part_id, { ...patch, ...tolerancePatch });
   };
 
-  const hasPriceErrors = Object.keys(priceErrors).length > 0;
-  const canContinue = parts.length > 0 && parts.every((part) => {
-    const isCustomMaterial =
-      part.material.trim() !== "" && findMaterialByLabel(part.material, config.materials) === null;
-    const hasToleranceDetail = isCustomMaterial
-      ? parseToleranceValue(part.tolerance_value) !== null
-      : part.tolerance !== "custom" || (part.tolerance_detail?.trim() ?? "") !== "";
-    const hasFinishDetail = !isOtherFinish(part.finish) || (part.finish_specification?.trim() ?? "") !== "";
-    return part.material.trim() !== "" && part.quantity >= 1 && hasToleranceDetail && hasFinishDetail;
-  }) && !hasPriceErrors;
+  const blockers = partMetaBlockers(parts, config.materials, priceErrors);
+  const canContinue = parts.length > 0 && blockers.length === 0;
 
   return (
     <section className="space-y-5">
@@ -120,7 +115,12 @@ export function StepPartMeta() {
         // Stay open when a price is set or invalid so a hidden value/error never blocks Continue.
         const moreOpen = hasPriceError || (moreDetailsOpen[part.part_id] ?? part.target_unit_price !== null);
         return (
-          <div className="rounded-lg border border-slate-200 p-4" key={part.part_id}>
+          <div
+            className="scroll-mt-4 rounded-lg border border-slate-200 p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+            id={fieldIds.partCard(part.part_id)}
+            key={part.part_id}
+            tabIndex={-1}
+          >
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Part {index + 1} of {parts.length}
             </p>
@@ -131,12 +131,21 @@ export function StepPartMeta() {
               Quantity
               <input
                 className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                id={fieldIds.quantity(part.part_id)}
                 min={1}
                 onChange={(event) => updatePart(part.part_id, { quantity: Number(event.target.value) })}
+                step={1}
                 type="number"
-                value={part.quantity}
+                value={part.quantity || ""}
               />
             </label>
+            <FieldError
+              message={
+                Number.isInteger(part.quantity) && part.quantity >= 1
+                  ? null
+                  : "Enter a whole number of parts, 1 or more."
+              }
+            />
             <div className="mt-3 border-t border-slate-100 pt-3">
               <MaterialPicker
                 idPrefix={`material-${part.part_id}`}
@@ -156,39 +165,12 @@ export function StepPartMeta() {
             </div>
             {hasCompleteMaterial && isCustomMaterial ? (
               <div className="mt-3">
-                <label className="block text-sm font-medium text-slate-800" htmlFor={`tolerance-value-${part.part_id}`}>
-                  Global Tolerance
-                </label>
-                <div className="mt-1 flex gap-2">
-                  <span className="relative block flex-1">
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">
-                      ±
-                    </span>
-                    <input
-                      className="w-full rounded-md border border-slate-300 py-2 pl-8 pr-3"
-                      id={`tolerance-value-${part.part_id}`}
-                      inputMode="decimal"
-                      onChange={(event) =>
-                        updatePart(part.part_id, {
-                          tolerance: "custom",
-                          tolerance_value: event.target.value.replace(/^±/, "").replace(/^\+-\//, ""),
-                        })
-                      }
-                      placeholder="0.005"
-                      value={part.tolerance_value ?? ""}
-                    />
-                  </span>
-                  <Select
-                    aria-label="Tolerance unit"
-                    onChange={(event) =>
-                      updatePart(part.part_id, { tolerance_unit: event.target.value as "in" | "mm" })
-                    }
-                    value={part.tolerance_unit ?? "in"}
-                  >
-                    <option value="in">Inches (")</option>
-                    <option value="mm">Millimeters (mm)</option>
-                  </Select>
-                </div>
+                <ToleranceField
+                  id={fieldIds.tolerance(part.part_id)}
+                  label="Global Tolerance"
+                  onChange={(patch) => updatePart(part.part_id, patch)}
+                  value={part}
+                />
               </div>
             ) : null}
             {hasCompleteMaterial && !isCustomMaterial ? (
@@ -214,14 +196,14 @@ export function StepPartMeta() {
                   </Select>
                 </label>
                 {part.tolerance === "custom" ? (
-                  <label className="mt-3 block text-sm font-medium text-slate-800">
-                    Custom tolerance detail
-                    <input
-                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
-                      onChange={(event) => updatePart(part.part_id, { tolerance_detail: event.target.value })}
-                      value={part.tolerance_detail ?? ""}
+                  <div className="mt-3">
+                    <ToleranceField
+                      id={fieldIds.tolerance(part.part_id)}
+                      label="Custom tolerance"
+                      onChange={(patch) => updatePart(part.part_id, patch)}
+                      value={part}
                     />
-                  </label>
+                  </div>
                 ) : null}
               </>
             ) : null}
@@ -265,6 +247,7 @@ export function StepPartMeta() {
                     Target unit price (USD)
                     <input
                       className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                      id={fieldIds.targetPrice(part.part_id)}
                       min={0}
                       onChange={(event) => updateTargetPrice(part.part_id, event.target.value)}
                       step="0.01"
@@ -284,11 +267,13 @@ export function StepPartMeta() {
           </div>
         );
       })}
+      <BlockerList blockers={blockers} id="part-meta-blockers" />
       <div className="flex flex-wrap gap-3">
         <button className={btnSecondaryClasses} onClick={() => setStep("uploads")} type="button">
           Back
         </button>
         <button
+          aria-describedby={blockers.length > 0 ? "part-meta-blockers" : undefined}
           className={btnPrimaryClasses}
           disabled={!canContinue}
           onClick={() => setStep("global")}

@@ -162,7 +162,7 @@ Written once, at submit, with the payload the customer confirmed. Current submis
 | `drawing_file_keys` | Yes, may be `[]` | Zero or more drawings for this part. Folder is `drawings/`. Content type is `application/pdf`, `image/png`, or `image/jpeg`. Max 50 MiB (52,428,800 bytes) each. |
 | `material` | Yes | Free-text string. The form suggests a catalog (`1018 Steel`, `6061 Aluminum`, `7075 Aluminum`, `304 Stainless`, plus admin overrides) but the customer can type anything. Store the string. Do not require a catalog id; the manifest has none. |
 | `quantity` | Yes | Integer ≥ 1. |
-| `tolerance` | Yes | v2 and v3: the actual tolerance string (for example `+/- 0.005"`). v1: `standard`, `precision`, or `custom`. |
+| `tolerance` | Yes | v2 and v3: the actual tolerance string, free text. Store it as text; do not assume a pattern. Tiers and single typed amounts arrive as `+/- 0.005"`; different plus and minus values as `+0.001" / -0.010"` (numbers converted to inches); anything else exactly as the customer typed it, e.g. `per drawing`, with ` (in)` or ` (mm)` appended when it is only numbers with no unit. v1: `standard`, `precision`, or `custom`. |
 | `tolerance_detail` | When `custom` | v1: non-empty string when `tolerance` is `custom`; `null` otherwise. Always `null` in v2 and v3. |
 | `threads_features` | No | String or `null`. |
 | `target_unit_price` | No | Number ≥ 0 with at most 2 decimal places, or `null` / omitted. Customer target, not a quoted price. |

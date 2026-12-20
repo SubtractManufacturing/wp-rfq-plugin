@@ -55,4 +55,30 @@ describe("apiFetch", () => {
       fields: { email: "Invalid email" },
     });
   });
+
+  it("reads the field messages WordPress sends under data.params", async () => {
+    // Shape produced by RFQ_REST_Controller::field_validation_error().
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: "rfq_validation_error",
+          message: "One or more fields are invalid.",
+          data: { status: 400, params: { email: "A valid email address is required." } },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await expect(
+      apiFetch("/sessions/abc/contact", {
+        method: "PATCH",
+        body: { email: "bad@" },
+        fetchImpl: fetchMock,
+        restBase: "https://example.test/wp-json/rfq/v1",
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      fields: { email: "A valid email address is required." },
+    });
+  });
 });

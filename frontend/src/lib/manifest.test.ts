@@ -169,7 +169,7 @@ describe("buildManifest", () => {
         progress: 0,
       },
       tolerance: "custom",
-      tolerance_detail: "±0.001 in",
+      tolerance_detail: "±0.001 on all diameters",
     };
 
     const manifest = buildManifest(
@@ -189,8 +189,20 @@ describe("buildManifest", () => {
       emptyGlobal,
     );
     // In v2 the custom tolerance text itself is sent as the tolerance, verbatim.
-    expect(customOnly.parts[0]?.tolerance).toBe("±0.001 in");
+    expect(customOnly.parts[0]?.tolerance).toBe("±0.001 on all diameters");
     expect(customOnly.parts[0]?.tolerance_detail).toBeNull();
+  });
+
+  it("sends typed tolerances as actual tolerance strings without changing the manifest version", () => {
+    const typed = (tolerance_value: string, tolerance_unit: "in" | "mm" = "in") =>
+      buildManifest("session", emptyContact, [{ ...confirmedPart, tolerance: "custom", tolerance_value, tolerance_unit }], emptyGlobal)
+        .parts[0]?.tolerance;
+
+    expect(typed("+0.001/-0.010")).toBe('+0.001" / -0.010"');
+    expect(typed("+0.02/-0.05", "mm")).toBe('+0.00079" / -0.00197"');
+    expect(typed("per drawing")).toBe("per drawing");
+    expect(typed("+1,000 -10,000")).toBe("+1,000 -10,000 (in)");
+    expect(buildManifest("session", emptyContact, [confirmedPart], emptyGlobal).manifest_version).toBe(3);
   });
 
   it("defaults missing part file keys to an empty string in the manifest", () => {

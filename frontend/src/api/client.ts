@@ -6,6 +6,8 @@ interface WpErrorBody {
   message?: string;
   data?: {
     status?: number;
+    /** WordPress puts per-field validation messages here (see field_validation_error in the REST controller). */
+    params?: Record<string, string>;
     fields?: Record<string, string>;
   };
 }
@@ -40,7 +42,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       errorBody.message ?? "Request failed",
       errorBody.code ?? "rfq_request_failed",
       errorBody.data?.status ?? response.status,
-      errorBody.data?.fields ?? {},
+      errorBody.data?.params ?? errorBody.data?.fields ?? {},
     );
   }
 

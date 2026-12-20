@@ -164,4 +164,49 @@ describe("StepContact", () => {
     await user.type(screen.getByLabelText(/company/i), "Acme Corp");
     expect(screen.getByLabelText(/company/i)).toHaveValue("Acme Corp");
   });
+
+  it("lists the missing contact fields next to the disabled Continue button", async () => {
+    const user = userEvent.setup();
+    renderStep(vi.fn());
+
+    const continueButton = screen.getByRole("button", { name: /continue to uploads/i });
+    expect(continueButton).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enter your first name." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enter your email address." })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/first name/i), "Jane");
+    await user.type(screen.getByLabelText(/last name/i), "Smith");
+    await user.type(screen.getByLabelText(/email/i), "jane@example");
+    expect(screen.getByRole("button", { name: "Enter a complete email address, like name@company.com." })).toBeInTheDocument();
+    expect(continueButton).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/email/i), ".com");
+    expect(screen.queryByText("To continue:")).not.toBeInTheDocument();
+    expect(continueButton).toBeEnabled();
+  });
+
+  it("shows the server's reason for a rejected field instead of a generic message", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ session_id: "s1", token: "t1" }), { status: 201 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: "rfq_validation_error",
+            message: "One or more fields are invalid.",
+            data: { status: 400, params: { email: "A valid email address is required." } },
+          }),
+          { status: 400 },
+        ),
+      );
+    renderStep(fetchMock);
+
+    await user.type(screen.getByLabelText(/first name/i), "Jane");
+    await user.type(screen.getByLabelText(/last name/i), "Smith");
+    await user.type(screen.getByLabelText(/email/i), "jane..doe@example.com");
+    await user.click(screen.getByRole("button", { name: /continue to uploads/i }));
+
+    expect(await screen.findByText("Email: A valid email address is required.")).toBeInTheDocument();
+  });
 });

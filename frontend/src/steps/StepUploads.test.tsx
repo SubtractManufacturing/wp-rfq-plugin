@@ -111,7 +111,7 @@ describe("StepUploads batch upload", () => {
 
     expect(await screen.findByText(/upload failed/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /continue to part details/i })).toBeDisabled();
-    expect(screen.getByText(/retry or remove failed part files/i)).toBeInTheDocument();
+    expect(screen.getByText(/bad\.step didn't upload\. retry it or remove it\./i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /remove bad\.step/i }));
 
